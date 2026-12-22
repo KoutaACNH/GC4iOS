@@ -1,0 +1,35 @@
+name: Publish IPA to build-output branch
+
+on:
+  workflow_run:
+    workflows: ["Build unsigned IPA"]
+    types: [completed]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download IPA artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: GC4iOS-unsigned-ipa
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: dl
+
+      - name: Push IPA to build-output (latest only)
+        run: |
+          mkdir out
+          cp dl/GC4iOS-unsigned.ipa out/
+          cd out
+          git init -q
+          git checkout -q -b build-output
+          git add GC4iOS-unsigned.ipa
+          git -c user.name="github-actions[bot]" -c user.email="41898237+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "IPA from run ${{ github.event.workflow_run.id }} (${{ github.event.workflow_run.head_sha }})"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" build-output
