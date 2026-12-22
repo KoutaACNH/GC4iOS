@@ -1,0 +1,40 @@
+name: Publish IPA from an existing run
+
+on:
+  push:
+    branches: [master]
+    paths: ['.github/workflows/publish-from-run.yml']
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Build run ID to take the IPA from'
+        required: true
+        default: '50574232592'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download IPA artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: GC4iOS-unsigned-ipa
+          run-id: ${{ github.event.inputs.run_id || '50574232592' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: dl
+
+      - name: Push IPA to build-output (latest only)
+        run: |
+          mkdir out
+          cp dl/GC4iOS-unsigned.ipa out/
+          cd out
+          git init -q
+          git checkout -q -b build-output
+          git add GC4iOS-unsigned.ipa
+          git -c user.name="github-actions[bot]" -c user.email="41898237+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "IPA from run ${{ github.event.inputs.run_id || '50574232592' }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" build-output
